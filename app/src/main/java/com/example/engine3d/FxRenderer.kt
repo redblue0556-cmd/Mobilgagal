@@ -7,6 +7,9 @@ import android.graphics.Paint
 import android.opengl.GLES30
 import android.opengl.Matrix
 import com.example.data.CarMeta
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -26,6 +29,8 @@ class FxRenderer {
     private val maxSkids = 600
     private val skidData = FloatArray(maxSkids * 6 * 6) // 2 tris = 6 verts * (xyz + uv + alpha)
     private var skidIdx = 0
+    private var skidCount = 0
+    private val skidBuffer = allocateFloatBuffer(skidData.size)
     private val lastSkid = mutableMapOf<String, SkidPoint>()
     private var skidVao = 0
     private var skidVbo = 0
@@ -49,6 +54,7 @@ class FxRenderer {
     private var batchVao = 0
     private var batchVbo = 0
     private val batchData = FloatArray((maxSmoke + maxSparks) * 6 * 6)
+    private val batchBuffer = allocateFloatBuffer(batchData.size)
 
     // Gantry resources
     private var gantryTex = 0
@@ -69,6 +75,7 @@ class FxRenderer {
         skidData.fill(0f)
         lastSkid.clear()
         skidIdx = 0
+        skidCount = 0
         smokeLife.fill(0f)
         sparkLife.fill(0f)
     }
@@ -104,6 +111,7 @@ class FxRenderer {
         putV(30, x + px, y2, z + pz)
 
         skidIdx = (skidIdx + 1) % maxSkids
+        skidCount = min(maxSkids, skidCount + 1)
         lastSkid[key] = SkidPoint(x, y2, z, px, pz)
     }
 
@@ -234,8 +242,14 @@ class FxRenderer {
         GLES30.glUniform1i(sh.uRadialGlow, 0)
         GLES30.glBindVertexArray(skidVao)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, skidVbo)
-        GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, skidData.size * 4, GlUtils.createFloatBuffer(skidData))
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, maxSkids * 6)
+        if (skidCount > 0) {
+            val skidFloatCount = skidCount * 36
+            skidBuffer.clear()
+            skidBuffer.put(skidData, 0, skidFloatCount)
+            skidBuffer.flip()
+            GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, skidFloatCount * 4, skidBuffer)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, skidCount * 6)
+        }
 
         // Billboard vectors toward camera
         var fx = camPos[0] - lookPos[0]
@@ -285,7 +299,11 @@ class FxRenderer {
             GLES30.glUniform1i(sh.uRadialGlow, 1)
             GLES30.glBindVertexArray(batchVao)
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, batchVbo)
-            GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, vertCount * 6 * 4, GlUtils.createFloatBuffer(batchData.copyOfRange(0, vertCount * 6)))
+            val floatCount = vertCount * 6
+            batchBuffer.clear()
+            batchBuffer.put(batchData, 0, floatCount)
+            batchBuffer.flip()
+            GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, floatCount * 4, batchBuffer)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, vertCount)
         }
 
@@ -505,6 +523,11 @@ class FxRenderer {
         val (bv, bb) = setup(batchData.size)
         batchVao = bv; batchVbo = bb
     }
+
+    private fun allocateFloatBuffer(size: Int): FloatBuffer =
+        ByteBuffer.allocateDirect(size * Float.SIZE_BYTES)
+            .order(ByteOrder.nativeOrder())
+            .asFloatBuffer()
 
     private fun createGantryBannerBitmap(): Bitmap {
         val bmp = Bitmap.createBitmap(512, 64, Bitmap.Config.ARGB_8888)
