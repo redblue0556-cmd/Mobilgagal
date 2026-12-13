@@ -23,7 +23,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -37,7 +37,12 @@ jobs:
             echo "::error::Android SDK command-line tools were not found in $sdk_root"
             exit 1
           fi
-          yes | "$sdkmanager" --licenses >/dev/null
+          yes y | "$sdkmanager" --licenses >/dev/null 2>&1 || {
+            status=$?
+            if [ "$status" -ne 141 ]; then
+              exit "$status"
+            fi
+          }
           "$sdkmanager" --install \
             "platform-tools" \
             "platforms;android-36" \
