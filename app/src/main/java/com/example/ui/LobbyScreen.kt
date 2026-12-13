@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -138,151 +139,210 @@ fun LobbyScreen(
     val isDrawerOpen = state.lobbyTab != LobbyTab.HOME
 
     BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .displayCutoutPadding()
+        modifier = Modifier.fillMaxSize()
     ) {
-        val compactH = maxHeight < 430.dp
-        val drawerWidth = minOf(460.dp, maxWidth * 0.48f)
+        val compactH = maxHeight < 440.dp
+        val ultraCompactH = maxHeight < 330.dp
+        val compactW = maxWidth < 760.dp
+        val leftMenuW = if (compactW) 168.dp else 192.dp
+        val rightPanelW = if (compactW) 224.dp else 252.dp
+        val drawerW = minOf(460.dp, (maxWidth - leftMenuW - 44.dp).coerceAtLeast(280.dp))
 
-        // Subtle atmospheric top/bottom vignettes so HUD stays razor-sharp over bright garage highlights
+        // Full-bleed edge vignettes so UI remains crisp over bright showroom reflections
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(82.dp)
+                .height(78.dp)
                 .align(Alignment.TopCenter)
-                .background(Brush.verticalGradient(listOf(Color(0xC0050910), Color.Transparent)))
+                .background(Brush.verticalGradient(listOf(Color(0xCC050910), Color.Transparent)))
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(100.dp)
+                .height(92.dp)
                 .align(Alignment.BottomCenter)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC05080E))))
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD805080E))))
         )
 
-        // 1. TOP BAR: Profile Avatar + Level + Gold + Gems + Fuel + Settings
-        RaceMaxTopBar(
-            state = state,
-            vm = vm,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-        )
-
-        // 2. LEFT INTERACTIVE MENU: PROFILE, CARS & GARAGE, SHOP, TUNING & MODS, REPAIR & UPGRADE
-        val leftMenuItems = listOf(
-            LobbyTab.PROFILE,
-            LobbyTab.GARAGE,
-            LobbyTab.SHOP,
-            LobbyTab.MOD,
-            LobbyTab.UPGRADE
-        )
         Column(
-            verticalArrangement = Arrangement.spacedBy(if (compactH) 6.dp else 9.dp),
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 14.dp, top = 46.dp, bottom = if (isDrawerOpen) 16.dp else 88.dp)
-                .verticalScroll(rememberScrollState())
+                .fillMaxSize()
+                .displayCutoutPadding()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = if (compactH) 6.dp else 8.dp)
         ) {
-            leftMenuItems.forEach { tab ->
-                RaceMaxLeftMenuButton(
-                    tab = tab,
-                    selected = state.lobbyTab == tab,
-                    compact = compactH,
-                    onClick = { vm.selectLobbyTab(tab) }
-                )
-            }
-        }
-
-        // 3. RIGHT SIDE: Either Reference Stats Card + RACE/START (when HOME) or Active Drawer Panel
-        if (!isDrawerOpen) {
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 14.dp, top = 42.dp, bottom = 84.dp)
-                    .width(minOf(246.dp, maxWidth * 0.28f))
-            ) {
-                RightPerformanceStatsCard(
-                    state = state,
-                    compact = compactH,
-                    onCustomize = { vm.openCustomize() }
-                )
-
-                TrackSetupChip(
-                    state = state,
-                    onClick = { vm.setShowRaceSetupDialog(true) }
-                )
-
-                PrimaryRaceStartButton(
-                    state = state,
-                    vm = vm
-                )
-            }
-
-            // 4. BOTTOM CAROUSEL: GitHub 3D car selector strip
-            BottomCarCarousel(
+            // ZONE 1: TOP BAR
+            RaceMaxTopBar(
                 state = state,
                 vm = vm,
-                compact = compactH,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                compactW = compactW
             )
-        } else {
-            Surface(
-                color = Color(0xDE0B121D),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Color(0x4560CFFF)),
+
+            Spacer(Modifier.height(if (compactH) 6.dp else 10.dp))
+
+            // ZONE 2: MIDDLE WORKSPACE (Left Menu + Open 3D Stage + Right Telemetry/Play OR Drawer)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(top = 58.dp, end = 14.dp, bottom = 10.dp)
-                    .width(drawerWidth)
-                    .fillMaxHeight()
+                    .weight(1f)
+                    .fillMaxWidth()
             ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(0x44132033))
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = state.lobbyTab.label,
-                            fontFamily = OrbitronFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = CyanAccent
+                // LEFT INTERACTIVE MENU
+                val leftMenuItems = listOf(
+                    LobbyTab.PROFILE,
+                    LobbyTab.GARAGE,
+                    LobbyTab.SHOP,
+                    LobbyTab.MOD,
+                    LobbyTab.UPGRADE
+                )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(if (compactH) 5.dp else 8.dp),
+                    modifier = Modifier
+                        .width(leftMenuW)
+                        .fillMaxHeight()
+                        .then(if (ultraCompactH) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                ) {
+                    leftMenuItems.forEach { tab ->
+                        RaceMaxLeftMenuButton(
+                            tab = tab,
+                            selected = state.lobbyTab == tab,
+                            compact = compactH,
+                            onClick = { vm.selectLobbyTab(tab) },
+                            modifier = if (!ultraCompactH) {
+                                Modifier.weight(1f)
+                            } else {
+                                Modifier.height(40.dp)
+                            }
                         )
-                        Surface(
-                            color = Color(0x28FFFFFF),
-                            shape = RoundedCornerShape(8.dp),
+                    }
+                }
+
+                if (!isDrawerOpen) {
+                    // CENTER OPEN 3D SHOWROOM STAGE + SUBTLE CAR NAMEPLATE
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(horizontal = 8.dp)
+                    ) {
+                        CenterCarNameplate(
+                            state = state,
+                            vm = vm,
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 40.dp, minHeight = 36.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .testTag("drawer_close_button")
-                                .clickable { vm.selectLobbyTab(LobbyTab.HOME) }
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 2.dp)
+                        )
+                    }
+
+                    // RIGHT COLUMN: Flexible Telemetry Card + Always-Visible Play/Start Panel
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(if (compactH) 6.dp else 8.dp),
+                        modifier = Modifier
+                            .width(rightPanelW)
+                            .fillMaxHeight()
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.TopCenter,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
                         ) {
+                            RightPerformanceStatsCard(
+                                state = state,
+                                compact = compactH,
+                                onCustomize = { vm.openCustomize() },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        PlayRacePanel(
+                            state = state,
+                            vm = vm,
+                            compact = compactH
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
+
+                    // RIGHT DRAWER PANEL (with integrated Play footer)
+                    Surface(
+                        color = Color(0xE00B121D),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Color(0x4D60CFFF)),
+                        modifier = Modifier
+                            .width(drawerW)
+                            .fillMaxHeight()
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0x55132033))
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
                             ) {
-                                Icon(Icons.Filled.Close, contentDescription = "Tutup", tint = TextPrimary, modifier = Modifier.size(16.dp))
-                                Text("Lobi", fontSize = 11.5.sp, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = state.lobbyTab.label,
+                                    fontFamily = OrbitronFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.5.sp,
+                                    color = CyanAccent
+                                )
+                                Surface(
+                                    color = Color(0x28FFFFFF),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 40.dp, minHeight = 36.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .testTag("drawer_close_button")
+                                        .clickable { vm.selectLobbyTab(LobbyTab.HOME) }
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Close, contentDescription = "Tutup", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                                        Text("Lobi", fontSize = 11.5.sp, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                LobbyPanelBody(state = state, vm = vm)
+                            }
+
+                            // Compact Start footer inside drawer so Play/Start stays accessible
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0x6609101A))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    TrackSetupChip(state = state) { vm.setShowRaceSetupDialog(true) }
+                                }
+                                Box(modifier = Modifier.width(156.dp)) {
+                                    PrimaryRaceStartButton(state = state, vm = vm, compact = true)
+                                }
                             }
                         }
                     }
-                    LobbyPanelBody(state = state, vm = vm)
                 }
+            }
+
+            // ZONE 3: BOTTOM CAROUSEL (when HOME)
+            if (!isDrawerOpen) {
+                Spacer(Modifier.height(if (compactH) 6.dp else 8.dp))
+                BottomCarCarousel(
+                    state = state,
+                    vm = vm,
+                    compact = compactH
+                )
             }
         }
 
@@ -299,11 +359,11 @@ fun LobbyScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
-                .padding(top = 62.dp)
+                .padding(top = 56.dp)
         ) {
             state.lobbyToast?.let { t ->
                 Surface(
-                    color = Color(0xE80E1624),
+                    color = Color(0xEC0E1624),
                     shape = RoundedCornerShape(20.dp),
                     border = BorderStroke(1.dp, if (t.isBad) RacingRed else CyanAccent)
                 ) {
@@ -324,6 +384,7 @@ fun LobbyScreen(
 private fun RaceMaxTopBar(
     state: CityRushUiState,
     vm: CityRushViewModel,
+    compactW: Boolean,
     modifier: Modifier = Modifier
 ) {
     val p = state.profile
@@ -337,24 +398,24 @@ private fun RaceMaxTopBar(
         // Left: Avatar + Name + XP bar + Level Shield
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compactW) 8.dp else 10.dp)
         ) {
             Surface(
                 color = Color(0xCC111926),
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(1.2.dp, Color(0x706CE2FF)),
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(if (compactW) 38.dp else 42.dp)
                     .clickable { vm.selectLobbyTab(LobbyTab.PROFILE) }
             ) {
                 DriverAvatarGraphic()
             }
 
-            Column(modifier = Modifier.width(126.dp)) {
+            Column(modifier = Modifier.width(if (compactW) 104.dp else 124.dp)) {
                 Text(
                     text = p.name.ifBlank { "ApexRacer" },
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = if (compactW) 12.5.sp else 13.5.sp,
                     color = TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -377,21 +438,21 @@ private fun RaceMaxTopBar(
             }
 
             Surface(
-                color = Color(0x99121B28),
+                color = Color(0xAA121B28),
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(1.dp, Color(0x45FFD166))
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                 ) {
-                    Icon(Icons.Filled.Shield, contentDescription = "Level", tint = GoldCoin, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Shield, contentDescription = "Level", tint = GoldCoin, modifier = Modifier.size(15.dp))
                     Text(
                         text = "LV. ${lv.level}",
                         fontFamily = OrbitronFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         color = TextPrimary
                     )
                 }
@@ -401,9 +462,8 @@ private fun RaceMaxTopBar(
         // Right: Gold + Gems + Fuel + Settings
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compactW) 6.dp else 8.dp)
         ) {
-            // Gold Pill
             CurrencyPill(
                 text = ProfileRepository.fmtInt(p.coins),
                 accentColor = GoldCoin,
@@ -412,7 +472,6 @@ private fun RaceMaxTopBar(
                 leading = { GoldCoinBadge() }
             )
 
-            // Gems Pill
             CurrencyPill(
                 text = ProfileRepository.fmtInt(p.gems),
                 accentColor = Color(0xFFD66BFF),
@@ -421,7 +480,6 @@ private fun RaceMaxTopBar(
                 leading = { GemDiamondBadge() }
             )
 
-            // Fuel Pill
             CurrencyPill(
                 text = "${p.fuel}/${p.maxFuel}",
                 accentColor = Color(0xFF66EE78),
@@ -432,24 +490,23 @@ private fun RaceMaxTopBar(
                         imageVector = Icons.Filled.LocalGasStation,
                         contentDescription = "Fuel",
                         tint = Color(0xFF66EE78),
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             )
 
-            // Settings button
             Surface(
-                color = Color(0x99121B28),
+                color = Color(0xAA121B28),
                 shape = CircleShape,
                 border = BorderStroke(1.dp, Color(0x38FFFFFF))
             ) {
                 IconButton(
                     onClick = { vm.selectLobbyTab(LobbyTab.SETTINGS) },
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(if (compactW) 38.dp else 42.dp)
                         .testTag("nav_settings")
                 ) {
-                    Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = TextPrimary)
+                    Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = TextPrimary, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -547,11 +604,72 @@ private fun GemDiamondBadge() {
 }
 
 @Composable
+private fun CenterCarNameplate(
+    state: CityRushUiState,
+    vm: CityRushViewModel,
+    modifier: Modifier = Modifier
+) {
+    val carId = state.inspectedCarId
+    val spec = GameConfig.CARS[carId] ?: return
+    val owned = state.profile.cars[carId]
+    val isPreviewLocked = owned == null
+
+    Surface(
+        color = Color(0xA809111C),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, if (isPreviewLocked) Color(0x55FFD166) else Color(0x3A73D2FF)),
+        modifier = modifier
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+        ) {
+            CarClassBadge(spec.cls)
+            Text(
+                text = spec.name,
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.5.sp,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (isPreviewLocked) {
+                Surface(
+                    color = Color(0x33FFD166),
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { vm.selectCar(state.profile.selected) }
+                ) {
+                    Text(
+                        text = "Terkunci · Kembali",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = GoldCoin,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            } else {
+                Text(
+                    text = "${owned.cond}%",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (owned.cond < 45) RacingRed else CyanAccent
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun RaceMaxLeftMenuButton(
     tab: LobbyTab,
     selected: Boolean,
     compact: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val icon: ImageVector = when (tab) {
         LobbyTab.PROFILE -> Icons.Filled.Person
@@ -563,41 +681,42 @@ private fun RaceMaxLeftMenuButton(
     }
 
     val bg = if (selected) {
-        Brush.horizontalGradient(listOf(Color(0xDD1A486C), Color(0xCC0F2840)))
+        Brush.horizontalGradient(listOf(Color(0xE01A486C), Color(0xCC0F2840)))
     } else {
-        Brush.horizontalGradient(listOf(Color(0xC2131E2E), Color(0xAA0C131E)))
+        Brush.horizontalGradient(listOf(Color(0xCC131E2E), Color(0xB30C131E)))
     }
-    val borderColor = if (selected) CyanAccent else Color(0x389AD9FF)
+    val borderColor = if (selected) CyanAccent else Color(0x3D9AD9FF)
 
     Box(
-        modifier = Modifier
-            .width(if (compact) 172.dp else 196.dp)
-            .defaultMinSize(minHeight = if (compact) 42.dp else 48.dp)
+        contentAlignment = Alignment.CenterStart,
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 36.dp)
             .clip(SlantedMenuShape)
             .background(bg)
             .border(1.1.dp, borderColor, SlantedMenuShape)
             .testTag("nav_${tab.key}")
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = if (compact) 7.dp else 10.dp)
+            .padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 7.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = tab.label,
                 tint = if (selected) CyanAccent else Color(0xFFD6E4F5),
-                modifier = Modifier.size(19.dp)
+                modifier = Modifier.size(if (compact) 17.dp else 19.dp)
             )
             Text(
                 text = tab.label,
                 fontWeight = FontWeight.Bold,
-                fontSize = if (compact) 11.sp else 12.sp,
-                letterSpacing = 0.6.sp,
+                fontSize = if (compact) 10.5.sp else 11.5.sp,
+                letterSpacing = 0.5.sp,
                 color = TextPrimary,
                 maxLines = 2,
-                lineHeight = 14.sp
+                lineHeight = 13.sp
             )
         }
     }
@@ -607,7 +726,8 @@ private fun RaceMaxLeftMenuButton(
 private fun RightPerformanceStatsCard(
     state: CityRushUiState,
     compact: Boolean,
-    onCustomize: () -> Unit
+    onCustomize: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val p = state.profile
     val carId = state.inspectedCarId
@@ -615,14 +735,16 @@ private fun RightPerformanceStatsCard(
     val bars = ProfileRepository.statBars(carId, owned)
 
     Surface(
-        color = Color(0xBD0B1420),
+        color = Color(0xCC0B1420),
         shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp, topEnd = 4.dp, bottomStart = 4.dp),
-        border = BorderStroke(1.dp, Color(0x4573D2FF)),
-        modifier = Modifier.fillMaxWidth()
+        border = BorderStroke(1.dp, Color(0x4D73D2FF)),
+        modifier = modifier
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = if (compact) 10.dp else 12.dp)
+            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 11.dp, vertical = if (compact) 8.dp else 10.dp)
         ) {
             StatTelemetryRow(
                 icon = Icons.Filled.Speed,
@@ -651,12 +773,12 @@ private fun RightPerformanceStatsCard(
 
             Spacer(Modifier.height(2.dp))
             Surface(
-                color = Color(0xCC1E2C3E),
+                color = Color(0xD81E2C3E),
                 shape = CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp),
-                border = BorderStroke(1.dp, Color(0x55A0D8FF)),
+                border = BorderStroke(1.dp, Color(0x5EA0D8FF)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 38.dp)
+                    .defaultMinSize(minHeight = if (compact) 34.dp else 38.dp)
                     .clip(CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp))
                     .testTag("customize_button")
                     .clickable(onClick = onCustomize)
@@ -664,15 +786,15 @@ private fun RightPerformanceStatsCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(vertical = 8.dp)
+                    modifier = Modifier.padding(vertical = if (compact) 6.dp else 8.dp)
                 ) {
-                    Icon(Icons.Filled.Build, contentDescription = null, tint = Color(0xFFD8ECFF), modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(7.dp))
+                    Icon(Icons.Filled.Build, contentDescription = null, tint = Color(0xFFD8ECFF), modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         text = "CUSTOMIZE",
                         fontFamily = OrbitronFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         letterSpacing = 1.sp,
                         color = TextPrimary
                     )
@@ -689,22 +811,22 @@ private fun StatTelemetryRow(
     valueText: String,
     fraction: Float
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Icon(icon, contentDescription = null, tint = Color(0xFFAEC5DE), modifier = Modifier.size(14.dp))
-                Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC5D5E8), letterSpacing = 0.6.sp)
+                Icon(icon, contentDescription = null, tint = Color(0xFFAEC5DE), modifier = Modifier.size(13.dp))
+                Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC5D5E8), letterSpacing = 0.6.sp)
             }
-            Text(valueText, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+            Text(valueText, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
+                .height(5.dp)
                 .clip(RoundedCornerShape(3.dp))
                 .background(Color(0x28FFFFFF))
         ) {
@@ -719,15 +841,45 @@ private fun StatTelemetryRow(
 }
 
 @Composable
+private fun PlayRacePanel(
+    state: CityRushUiState,
+    vm: CityRushViewModel,
+    compact: Boolean
+) {
+    Surface(
+        color = Color(0xD80A1422),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.2.dp, Color(0x666CE2FF)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(if (compact) 7.dp else 9.dp)
+        ) {
+            TrackSetupChip(
+                state = state,
+                onClick = { vm.setShowRaceSetupDialog(true) }
+            )
+            PrimaryRaceStartButton(
+                state = state,
+                vm = vm,
+                compact = compact
+            )
+        }
+    }
+}
+
+@Composable
 private fun TrackSetupChip(state: CityRushUiState, onClick: () -> Unit) {
     val mapSpec = GameConfig.MAPS[state.raceSetup.map] ?: GameConfig.MAPS.getValue("mc")
     val laps = if (state.raceSetup.laps > 0) state.raceSetup.laps else mapSpec.laps
     Surface(
-        color = Color(0xB80E1826),
+        color = Color(0xCC111D2D),
         shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, Color(0x40FFFFFF)),
+        border = BorderStroke(1.dp, Color(0x45FFFFFF)),
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 36.dp)
             .clip(RoundedCornerShape(8.dp))
             .testTag("race_setup_chip")
             .clickable(onClick = onClick)
@@ -735,7 +887,7 @@ private fun TrackSetupChip(state: CityRushUiState, onClick: () -> Unit) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
         ) {
             Text(
                 text = "🏁 ${mapSpec.name}",
@@ -757,14 +909,18 @@ private fun TrackSetupChip(state: CityRushUiState, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PrimaryRaceStartButton(state: CityRushUiState, vm: CityRushViewModel) {
+private fun PrimaryRaceStartButton(
+    state: CityRushUiState,
+    vm: CityRushViewModel,
+    compact: Boolean = false
+) {
     val p = state.profile
     val carId = state.inspectedCarId
     val isOwned = p.cars.containsKey(carId)
     val spec = GameConfig.CARS[carId] ?: GameConfig.CARS.getValue("hammerhead")
 
     val btnBrush = if (isOwned) {
-        Brush.horizontalGradient(listOf(Color(0xFFC5F4FF), Color(0xFF8BE2FF)))
+        Brush.horizontalGradient(listOf(Color(0xFFCFF6FF), Color(0xFF6FE0FF)))
     } else {
         Brush.horizontalGradient(listOf(Color(0xFFFFD86B), Color(0xFFFFA83A)))
     }
@@ -773,23 +929,38 @@ private fun PrimaryRaceStartButton(state: CityRushUiState, vm: CityRushViewModel
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 46.dp)
+            .defaultMinSize(minHeight = if (compact) 44.dp else 48.dp)
             .clip(IceCtaShape)
             .background(btnBrush)
             .testTag("start_race_button")
             .clickable {
                 if (isOwned) vm.startRace() else vm.buyCar(carId)
             }
-            .padding(horizontal = 18.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = if (compact) 8.dp else 10.dp)
     ) {
-        Text(
-            text = if (isOwned) "RACE / START" else "BELI  🪙 ${ProfileRepository.fmtInt(spec.price)}",
-            fontFamily = OrbitronFamily,
-            fontWeight = FontWeight.Black,
-            fontSize = 13.5.sp,
-            letterSpacing = 1.sp,
-            color = Color(0xFF0A1420)
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (isOwned) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = "Play",
+                    tint = Color(0xFF07131E),
+                    modifier = Modifier.size(19.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                text = if (isOwned) "PLAY / START" else "BELI  🪙 ${ProfileRepository.fmtInt(spec.price)}",
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.Black,
+                fontSize = if (compact) 12.5.sp else 13.5.sp,
+                letterSpacing = 0.8.sp,
+                color = Color(0xFF07131E),
+                maxLines = 1
+            )
+        }
     }
 }
 

@@ -318,7 +318,7 @@ class RaceEngine(
             }
         }
 
-        val neutral = CarInput(brake = 1f)
+        val aiCountdownHold = CarInput(launchHold = true)
         val wet = weather.state.wet
 
         if (racing || state == "countdown") {
@@ -328,7 +328,13 @@ class RaceEngine(
 
             for (r in racers) {
                 val rInput = when {
-                    state == "countdown" -> neutral
+                    state == "countdown" -> {
+                        if (r.isPlayer && !autopilot) {
+                            poll.carInput.copy(brake = 0f, nitro = false, handbrake = true, launchHold = true)
+                        } else {
+                            aiCountdownHold
+                        }
+                    }
                     r.isPlayer && !autopilot -> poll.carInput
                     else -> {
                         val bf = if (r.isPlayer) 1f else rubber(r)

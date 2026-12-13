@@ -22,7 +22,8 @@ data class CarInput(
     var nitro: Boolean = false,
     var handbrake: Boolean = false,
     var shiftUp: Boolean = false,
-    var shiftDown: Boolean = false
+    var shiftDown: Boolean = false,
+    var launchHold: Boolean = false
 )
 
 /**
@@ -109,6 +110,7 @@ class CarPhysics(
     private var latAccelSmooth = 0f
     private var heaveVel = 0f
     private var absPulseT = 0f
+    private var stopDelayT = 0f
 
     val s = CarState(
         nitro = 0.5f * stats.nosCap,
@@ -124,6 +126,7 @@ class CarPhysics(
         s.vf = 0f; s.vl = 0f; s.yawRate = 0f; s.vy = 0f; s.lastVy = 0f
         s.y = grid?.heightAt(x, z) ?: 0f
         s.air = false; s.gear = 1; s.pitch = 0f; s.roll = 0f
+        s.reverse = false; s.braking = false; s.handbrakeOn = false
         s.bodyPitchDyn = 0f; s.bodyRollDyn = 0f; s.bodyHeaveDyn = 0f
         s.wheelSteerLeft = 0f; s.wheelSteerRight = 0f
         s.wheelGroundOffset.fill(0f)
@@ -132,6 +135,7 @@ class CarPhysics(
         longAccelSmooth = 0f
         latAccelSmooth = 0f
         heaveVel = 0f
+        stopDelayT = 0f
     }
 
     fun step(dt: Float, inp: CarInput, grid: SurfaceGrid, wet: Float) {
@@ -149,6 +153,32 @@ class CarPhysics(
         val tgt = inp.steer.coerceIn(-1f, 1f)
         val rate = if (abs(tgt) > abs(s.steer)) 5.8f else 9.5f
         s.steer += (tgt - s.steer).coerceIn(-rate * dt, rate * dt)
+
+        // Starting-grid launch hold during countdown: keep car locked in place (no rolling backwards!),
+        // allow steering rack preview and engine revving with throttle.
+        if (inp.launchHold) {
+            s.vf = 0f
+            s.vl = 0f
+            s.yawRate = 0f
+            s.reverse = false
+            s.gear = 1
+            s.nitroOn = false
+            s.drifting = false
+            s.braking = true
+            s.handbrakeOn = true
+            s.limiter = false
+            s.slip = 0f
+            stopDelayT = 0f
+
+            suspension(grid, dt, inp)
+            val maxSteerIdle = 0.58f * (0.84f + 0.26f * stats.hnd)
+            updateWheelKinematics(dt, maxSteerIdle, inp)
+
+            val rpmTarget = 0.16f + inp.throttle.coerceIn(0f, 1f) * 0.68f
+            s.rpm += (rpmTarget - s.rpm) * min(1f, dt * 12f)
+            s.throttle = inp.throttle
+            return
+        }
 
         val v = s.vf
         val av = abs(v)
@@ -179,6 +209,12 @@ class CarPhysics(
         var a = 0f
         s.reverse = false
 
+        if (v > 0.6f) {
+            stopDelayT = 0.22f
+        } else if (inp.brake <= 0f) {
+            stopDelayT = 0f
+        }
+
         if (!s.air) {
             if (inp.throttle > 0f && s.shiftT <= 0f) {
                 if (v >= -0.5f) {
@@ -190,7 +226,7 @@ class CarPhysics(
                 }
             } else {
                 s.limiter = false
-                if (inp.throttle <= 0f) {
+                if (inp.throttle <= 0f && inp.brake <= 0f) {
                     a = (if (v > 0f) -1f else 1f) * min(av / safeDt, 1.8f + 0.0012f * v * v)
                 }
             }
@@ -201,10 +237,16 @@ class CarPhysics(
                     a -= 34f * inp.brake
                     s.braking = true
                 } else if (inp.throttle <= 0f) {
-                    a = -11f * inp.brake * (1f - max(0f, -v) / 15f)
-                    s.reverse = true
-                    s.gear = 1
-                    if (v > -0.8f && v < 0.8f) s.braking = false
+                    if (stopDelayT > 0f && v >= -0.1f) {
+                        stopDelayT = max(0f, stopDelayT - dt)
+                        a = -v / safeDt
+                        s.braking = true
+                    } else {
+                        a = -11f * inp.brake * (1f - max(0f, -v) / 15f)
+                        s.reverse = true
+                        s.gear = 1
+                        if (v > -0.8f && v < 0.8f) s.braking = false
+                    }
                 } else if (v > 0f && v <= 0.8f) {
                     a -= 34f * inp.brake
                 }
@@ -220,6 +262,8 @@ class CarPhysics(
             s.nitro = max(0f, s.nitro - dt * 0.2f / max(0.6f, stats.nosCap))
         }
         s.vf += a * dt
+        if (abs(s.vf) < 0.04f && inp.throttle <= 0f && inp.brake <= 0f) s.vf = 0f
+        if (inp.handbrake && abs(s.vf) < 0.4f && inp.throttle <= 0f) s.vf = 0f
         if (s.vf < -16f) s.vf = -16f
 
         // Dynamic speed-sensitive steering angle (sharp at low speed, stable at high speed)
