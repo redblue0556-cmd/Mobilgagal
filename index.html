@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07090e">
+<title>City Rush Arcade</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage"></div>
+
+<div id="lobby">
+  <header id="topbar">
+    <div class="brand">CITY<b>RUSH</b></div>
+    <div class="who"><div id="tb-name">Racer</div><div class="lvl"><span id="tb-lv">LV 1</span><i><b id="tb-xp"></b></i></div></div>
+    <div class="carname">🚗 <span id="tb-car"></span></div>
+    <div class="coins">🪙 <span id="tb-coins">0</span></div>
+  </header>
+  <nav id="nav"></nav>
+  <section id="panel" class="panel"></section>
+</div>
+
+<div id="hud" class="hidden">
+  <div class="hud-tl"><div id="h-pos">1/1</div><div id="h-lap">LAP 1/1</div><div id="h-time">0:00.0</div><small id="h-best"></small><small id="h-cond"></small></div>
+  <div id="h-board"></div>
+  <canvas id="minimap" width="200" height="200"></canvas>
+  <div id="h-turn"></div>
+  <div class="hud-speed"><canvas id="h-gauge" width="240" height="240"></canvas><div class="digits"><b id="h-speed">0</b><span id="h-unit">KM/H</span></div><div id="h-gear">N</div><div id="h-nos" class="nos">NITRO</div><small id="h-trans">AUTO</small></div>
+  <div id="toasts"></div>
+  <div id="bigmsg"></div>
+</div>
+
+<div id="pause" class="overlay hidden"><div class="box"><h2>⏸ Jeda</h2><div id="pause-body"></div>
+  <div class="row"><button class="cta" data-act="resume">Lanjut</button><button data-act="restart">Ulangi</button><button class="danger" data-act="quit">Keluar</button></div></div></div>
+<div id="results" class="overlay hidden"><div class="box" id="res-body"></div></div>
+
+<div id="loading"><div class="lbox"><div class="logo">CITY<b>RUSH</b> ARCADE</div><div id="load-txt">Memuat…</div><div class="pbar"><i id="load-bar"></i></div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/world.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/carview.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/camera.js"></script>
+<script src="js/race.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/garage.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
