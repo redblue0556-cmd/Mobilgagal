@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">City Rush</string>
+    <string name="brand_city">CITY</string>
+    <string name="brand_rush">RUSH</string>
+    <string name="brand_arcade">ARCADE</string>
+    <string name="nav_race">Balap</string>
+    <string name="nav_garage">Garasi</string>
+    <string name="nav_shop">Shop</string>
+    <string name="nav_mod">Bengkel</string>
+    <string name="nav_upgrade">Perbaiki</string>
+    <string name="nav_profile">Profil</string>
+    <string name="nav_settings">Setelan</string>
+    <string name="cta_start_race">MULAI BALAP</string>
+    <string name="pause_title">Jeda</string>
+    <string name="pause_resume">Lanjut</string>
+    <string name="pause_restart">Ulangi</string>
+    <string name="pause_quit">Keluar</string>
+    <string name="results_again">Balap lagi</string>
+    <string name="results_lobby">Ke lobi</string>
+    <string name="loading_init">Memuat…</string>
+    <string name="cd_car_preview">Pratinjau mobil 3D</string>
+    <string name="cd_minimap">Peta mini lintasan</string>
+    <string name="cd_camera_switch">Ganti kamera</string>
+    <string name="cd_pause_race">Jeda balapan</string>
+    <string name="cd_steering_wheel">Setir virtual</string>
+</resources>
