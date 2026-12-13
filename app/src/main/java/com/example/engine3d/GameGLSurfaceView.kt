@@ -181,6 +181,13 @@ class GameGLSurfaceView(
         private val projMatrix = FloatArray(16)
         private val viewMatrix = FloatArray(16)
         private val vpMatrix = FloatArray(16)
+        private val showroomCamPos = FloatArray(3)
+        private val showroomRootMatrix = FloatArray(16)
+        private val showroomFlipRootMatrix = FloatArray(16)
+        private val showroomFlipMatrix = FloatArray(16)
+        private val cityNodeMatrix = FloatArray(16)
+        private val cityMvpMatrix = FloatArray(16)
+        private var raceRootMatrices = emptyArray<FloatArray>()
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             GLES30.glEnable(GLES30.GL_DEPTH_TEST)
@@ -501,10 +508,12 @@ class GameGLSurfaceView(
             GLES30.glClearColor(0.025f, 0.032f, 0.048f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
 
-            val camPos = floatArrayOf(camX, camY, camZ)
+            showroomCamPos[0] = camX
+            showroomCamPos[1] = camY
+            showroomCamPos[2] = camZ
             val pbr = pbrShader ?: return
             GLES30.glUseProgram(pbr.program)
-            GLES30.glUniform3fv(pbr.uCamPos, 1, camPos, 0)
+            GLES30.glUniform3fv(pbr.uCamPos, 1, showroomCamPos, 0)
             GLES30.glUniform3f(pbr.uSunDir, -0.35f, 0.85f, 0.45f)
             GLES30.glUniform3f(pbr.uSunColor, 1.38f, 1.34f, 1.28f)
             GLES30.glUniform3f(pbr.uHemiSky, 0.48f, 0.56f, 0.78f)
@@ -517,21 +526,18 @@ class GameGLSurfaceView(
             GLES30.glUniform1f(pbr.uExposure, 1.10f)
 
             val cv = showCarView
-            val rootM = FloatArray(16)
-            val flipRootM = FloatArray(16)
             if (cv != null) {
                 cv.updateAnimation(showCarState, dt)
-                cv.buildRootMatrix(showCarState, rootM)
-                val flip = FloatArray(16)
-                Matrix.setIdentityM(flip, 0)
-                Matrix.scaleM(flip, 0, 1f, -1f, 1f)
-                Matrix.multiplyMM(flipRootM, 0, flip, 0, rootM, 0)
+                cv.buildRootMatrix(showCarState, showroomRootMatrix)
+                Matrix.setIdentityM(showroomFlipMatrix, 0)
+                Matrix.scaleM(showroomFlipMatrix, 0, 1f, -1f, 1f)
+                Matrix.multiplyMM(showroomFlipRootMatrix, 0, showroomFlipMatrix, 0, showroomRootMatrix, 0)
             }
 
             // PASS 1: Planar reflection below y = 0 (mirrored garage lights & mirrored hero car)
             garage.drawWorkshopMirrored(pbr, vpMatrix)
             if (cv != null) {
-                cv.drawOpaque(pbr, vpMatrix, flipRootM, showCarState, 0.75f, false, mirrorFlipY = true)
+                cv.drawOpaque(pbr, vpMatrix, showroomFlipRootMatrix, showCarState, 0.75f, false, mirrorFlipY = true)
             }
 
             // PASS 2: Semi-transparent wet polished concrete floor over the planar reflection
@@ -550,16 +556,16 @@ class GameGLSurfaceView(
             garage.drawWorkshop(pbr, vpMatrix)
 
             if (cv != null) {
-                cv.drawOpaque(pbr, vpMatrix, rootM, showCarState, 0.78f, false, mirrorFlipY = false)
+                cv.drawOpaque(pbr, vpMatrix, showroomRootMatrix, showCarState, 0.78f, false, mirrorFlipY = false)
 
                 GLES30.glEnable(GLES30.GL_BLEND)
                 GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
                 GLES30.glDepthMask(false)
-                cv.drawTransparent(pbr, vpMatrix, rootM, showCarState, 0.78f, false, mirrorFlipY = false)
+                cv.drawTransparent(pbr, vpMatrix, showroomRootMatrix, showCarState, 0.78f, false, mirrorFlipY = false)
                 GLES30.glDepthMask(true)
                 GLES30.glDisable(GLES30.GL_BLEND)
 
-                fx.drawCarExtras(vpMatrix, rootM, cv, cv.meta, 0.65f, false, false, camPos)
+                fx.drawCarExtras(vpMatrix, showroomRootMatrix, cv, cv.meta, 0.65f, false, false, showroomCamPos)
             }
         }
 
@@ -598,11 +604,13 @@ class GameGLSurfaceView(
 
             drawCity(pbr, race)
 
-            val rootMats = Array(race.racers.size) { FloatArray(16) }
+            if (raceRootMatrices.size != race.racers.size) {
+                raceRootMatrices = Array(race.racers.size) { FloatArray(16) }
+            }
             for (i in race.racers.indices) {
                 val r = race.racers[i]
-                r.view.buildRootMatrix(r.phys.s, rootMats[i])
-                r.view.drawOpaque(pbr, vpMatrix, rootMats[i], r.phys.s, ws.night, r.phys.s.braking)
+                r.view.buildRootMatrix(r.phys.s, raceRootMatrices[i])
+                r.view.drawOpaque(pbr, vpMatrix, raceRootMatrices[i], r.phys.s, ws.night, r.phys.s.braking)
             }
 
             // Glass / transparent car parts
@@ -611,7 +619,7 @@ class GameGLSurfaceView(
             GLES30.glDepthMask(false)
             for (i in race.racers.indices) {
                 val r = race.racers[i]
-                r.view.drawTransparent(pbr, vpMatrix, rootMats[i], r.phys.s, ws.night, r.phys.s.braking)
+                r.view.drawTransparent(pbr, vpMatrix, raceRootMatrices[i], r.phys.s, ws.night, r.phys.s.braking)
             }
             GLES30.glDepthMask(true)
             GLES30.glDisable(GLES30.GL_BLEND)
@@ -628,7 +636,7 @@ class GameGLSurfaceView(
             // 5. Car lights, neon underglow, nitro flames
             for (i in race.racers.indices) {
                 val r = race.racers[i]
-                fx.drawCarExtras(vpMatrix, rootMats[i], r.view, r.meta, ws.night, r.phys.s.braking, r.phys.s.nitroOn, eye)
+                fx.drawCarExtras(vpMatrix, raceRootMatrices[i], r.view, r.meta, ws.night, r.phys.s.braking, r.phys.s.nitroOn, eye)
             }
 
             // 6. Rain streaks
@@ -649,17 +657,15 @@ class GameGLSurfaceView(
         private fun drawCity(shader: PbrLitShader, race: RaceEngine) {
             val city = race.cityGpu
             val ws = weather.state
-            val nodeM = FloatArray(16)
-            val mvp = FloatArray(16)
 
             for (node in city.asset.nodes) {
                 val mIdx = node.meshIndex ?: continue
                 val prims = city.meshPrimitives.getOrNull(mIdx) ?: continue
-                Matrix.setIdentityM(nodeM, 0)
-                Matrix.translateM(nodeM, 0, node.pos[0], node.pos[1], node.pos[2])
-                Matrix.multiplyMM(mvp, 0, vpMatrix, 0, nodeM, 0)
-                GLES30.glUniformMatrix4fv(shader.uModel, 1, false, nodeM, 0)
-                GLES30.glUniformMatrix4fv(shader.uMvp, 1, false, mvp, 0)
+                Matrix.setIdentityM(cityNodeMatrix, 0)
+                Matrix.translateM(cityNodeMatrix, 0, node.pos[0], node.pos[1], node.pos[2])
+                Matrix.multiplyMM(cityMvpMatrix, 0, vpMatrix, 0, cityNodeMatrix, 0)
+                GLES30.glUniformMatrix4fv(shader.uModel, 1, false, cityNodeMatrix, 0)
+                GLES30.glUniformMatrix4fv(shader.uMvp, 1, false, cityMvpMatrix, 0)
 
                 for (prim in prims) {
                     val mat = city.asset.materials.getOrNull(prim.materialIndex) ?: continue
